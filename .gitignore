@@ -1,0 +1,16 @@
+# Ignore virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# Pickle and temporary files
+*.pkl
+*.whl
+
+# Logs or session files
+flask_session/
