@@ -1,10 +1,10 @@
-.venv/
 dist/
 build/
+.venv/
 __pycache__/
 *.exe
 *.whl
 *.pkl
 *.npy
-flask_session/
 *.mp3
+flask_session/
