@@ -1,10 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin Login</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background:#eef3f7; }
+        body { 
+            background: #eef3f7; 
+            font-family: 'Segoe UI', 'Poppins', sans-serif;
+            transition: background 0.4s, color 0.4s;
+            min-height: 100vh;
+        }
+        
+        /* Dark Mode Body Styling matching welcome.html */
+        [data-theme="dark"] body {
+            background: linear-gradient(120deg, #101728 80%, #1a222c 100%);
+            color: #f8fafc;
+        }
+
         .login-box {
             max-width: 420px;
             margin: 80px auto;
@@ -12,28 +27,123 @@
             padding: 32px 28px;
             border-radius: 16px;
             box-shadow: 0 4px 16px #22336622;
+            transition: background 0.4s, border 0.4s;
+        }
+
+        [data-theme="dark"] .login-box {
+            background: #151d29;
+            color: #eaf2fd;
+            border: 1px solid #27334e;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Toggle Button Wrap Layout */
+        .toggle-wrap { 
+            position: absolute; 
+            top: 30px; 
+            right: 42px; 
+            display: flex; 
+            gap: 14px; 
+            align-items: center; 
+        }
+
+        .btn-theme, .btn-lang {
+            border-radius: 999px; 
+            padding: 7px 17px; 
+            font-size: 1rem; 
+            font-weight: 500; 
+            border: none;
+            cursor: pointer;
+            background: #f6f7fa;
+            color: #234b86;
+            text-decoration: none;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .btn-theme:hover, .btn-lang:hover { 
+            background: #198754; 
+            color: white; 
+        }
+
+        [data-theme="dark"] .btn-theme, [data-theme="dark"] .btn-lang { 
+            background: #323f52; 
+            color: #ffb91a; 
         }
     </style>
 </head>
 <body>
+    <div class="toggle-wrap">
+        <button class="btn-theme" onclick="toggleTheme()" title="Toggle dark mode">
+            <span id="themeIcon" class="bi bi-moon-stars-fill"></span>
+        </button>
+        <a href="{{ url_for('set_language', lang='hindi') }}" class="btn-lang">हिन्दी</a>
+        <a href="{{ url_for('set_language', lang='english') }}" class="btn-lang">English</a>
+    </div>
+
     <div class="login-box">
-        <h3 class="mb-4 text-center">🔑 User Login</h3>
+        <h3 class="mb-4 text-center">
+            {% if session.get('language') == 'english' %} 🔑 User Login {% else %} 🔑 यूज़र लॉगिन {% endif %}
+        </h3>
+
         {% with messages = get_flashed_messages() %}
             {% if messages %}
                 <div class="alert alert-danger">{{ messages[0] }}</div>
             {% endif %}
         {% endwith %}
+
         <form method="post">
-            <input class="form-control mb-3" type="text" name="username" placeholder="Admin username" required />
-            <input class="form-control mb-3" type="password" name="password" placeholder="Password" required />
+            <input class="form-control mb-3" type="text" name="username" 
+                   placeholder="{% if session.get('language') == 'english' %}Admin username{% else %}एडमिन यूज़रनेम{% endif %}" required />
+            
+            <input class="form-control mb-3" type="password" name="password" 
+                   placeholder="{% if session.get('language') == 'english' %}Password{% else %}पासवर्ड{% endif %}" required />
+            
             <div class="mb-3">
                 <img src="/captcha" alt="Captcha" style="border:1px solid #abc; border-radius:5px;" />
             </div>
-            <input class="form-control mb-4" type="text" name="captcha" placeholder="Enter captcha" required />
-            <button class="btn btn-primary btn-lg w-100 mb-2" type="submit">Login</button>
-            <a href="{{ url_for('signup') }}" class="btn w-100 btn-link">No account? Sign up</a>
-            <a href="{{ url_for('forgot') }}" class="btn w-100 btn-link">Forgot password?</a>
+            
+            <input class="form-control mb-4" type="text" name="captcha" 
+                   placeholder="{% if session.get('language') == 'english' %}Enter captcha{% else %}कैप्चा दर्ज करें{% endif %}" required />
+            
+            <button class="btn btn-primary btn-lg w-100 mb-2" type="submit">
+                {{ lang.login }}
+            </button>
+            
+            <a href="{{ url_for('signup') }}" class="btn w-100 btn-link">
+                {% if session.get('language') == 'english' %}No account? Sign up{% else %}खाता नहीं है? पंजीकरण करें{% endif %}
+            </a>
+            
+            <a href="{{ url_for('forgot') }}" class="btn w-100 btn-link">
+                {% if session.get('language') == 'english' %}Forgot password?{% else %}पासवर्ड भूल गए?{% endif %}
+            </a>
         </form>
     </div>
+
+    <script>
+        // Persistence Engine logic mapping across layout transitions
+        function toggleTheme() {
+            let dt = document.documentElement.getAttribute('data-theme');
+            if (dt === 'dark') {
+                document.documentElement.removeAttribute('data-theme');
+                document.getElementById('themeIcon').className = "bi bi-moon-stars-fill";
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // Run client memory check on initial paint
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                if(document.getElementById('themeIcon')) {
+                    document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                }
+            }
+        })();
+    </script>
 </body>
 </html>

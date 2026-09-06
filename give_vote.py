@@ -73,73 +73,102 @@ if not os.path.exists(VOTES_FILE):
     pd.DataFrame(columns=["MOBILE","NAME","ELECTION","PARTY","DATE","TIME"]).to_csv(VOTES_FILE, index=False)
 
 # -------------------- FACE VERIFICATION --------------------
-def verify_face(threshold=0.60):
-    # Use DirectShow backend to avoid MSMF errors on Windows. Try index 1 or 0.
+import tensorflow as tf
+from sklearn.metrics.pairwise import cosine_similarity
+import time
+
+def verify_face(threshold=0.65):
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-    
     if not cap.isOpened():
-        print("Error: Cannot open camera. Please check your webcam.")
-        speak("Error: Cannot open camera. Please check your webcam.")
+        cap = cv2.VideoCapture(1, cv2.CAP_DSHOW)
+
+    if not cap.isOpened():
+        print("Error: Cannot open camera.")
         return None, None
 
-    speak(LANG_LABELS[language_mode]["welcome"])
-    voters_df_local = pd.read_csv(VOTERS_FILE)
+    if not os.path.exists(VOTERS_FILE):
+        return None, None
+
+    voters_df_local = pd.read_csv(VOTERS_FILE, dtype=str)
     embeddings = []
     for _, voter in voters_df_local.iterrows():
         photo_file = voter.get("PHOTO")
-        if photo_file:
-            emb_path = os.path.join("data/registered_faces", photo_file.replace(".jpg",".npy"))
+        if photo_file and isinstance(photo_file, str):
+            emb_path = os.path.join(
+                "data/registered_faces", photo_file.replace(".jpg", ".npy")
+            )
             if os.path.exists(emb_path):
-                emb = np.load(emb_path).reshape(1,-1)
+                emb = np.load(emb_path).reshape(1, -1)
                 emb = emb / np.linalg.norm(emb)
-                embeddings.append((str(voter["MOBILE"]), voter["NAME"], emb))
+                embeddings.append((str(voter["MOBILE"]), str(voter["NAME"]), emb))
+
+    if not embeddings:
+        print("No registered face embeddings found.")
+        cap.release()
+        return None, None
+
+    window_name = "Face Verification - Press Q to Cancel"
+    cv2.namedWindow(window_name)
+
+    matched_mobile, matched_name = None, None
+    frame_count = 0
+    start_time = time.time()
 
     while True:
         ret, frame = cap.read()
-        if not ret:
-            cv2.waitKey(50)
+        if not ret or frame is None:
             continue
 
-        cv2.imshow("Face Verification - Press Q to quit", frame)
+        frame_count += 1
+        cv2.putText(
+            frame,
+            "Look at camera... Press Q to Exit",
+            (20, 40),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2,
+        )
+        cv2.imshow(window_name, frame)
         key = cv2.waitKey(1) & 0xFF
-        if key == ord('q'):
+
+        if key == ord("q") or key == 27:
             break
 
-        # --- REMOVED --- The lines that save the image to a temporary file are gone.
-        # temp_path = "temp_vote.jpg"
-        # cv2.imwrite(temp_path, frame)
+        # Process face every 8 frames
+        if frame_count % 8 == 0:
+            small_frame = cv2.resize(frame, (320, 240))
+            tf.keras.backend.clear_session()
+            try:
+                temp_emb_obj = DeepFace.represent(
+                    img_path=small_frame,
+                    model_name="VGG-Face",
+                    enforce_detection=True,
+                    detector_backend="opencv",
+                )
+                temp_emb = np.array(temp_emb_obj[0]["embedding"]).reshape(1, -1)
+                temp_emb = temp_emb / np.linalg.norm(temp_emb)
 
-        try:
-            # Pass the frame directly from the camera for huge performance gain
-            temp_emb_obj = DeepFace.represent(
-                img_path=frame, 
-                model_name="VGG-Face", 
-                enforce_detection=True,
-                detector_backend='opencv' # Using a faster detector
-            )
-            temp_emb = np.array(temp_emb_obj[0]["embedding"]).reshape(1,-1)
-            temp_emb = temp_emb / np.linalg.norm(temp_emb)
-            
-            from sklearn.metrics.pairwise import cosine_similarity
-            for mobile, name, reg_emb in embeddings:
-                sim = cosine_similarity(temp_emb, reg_emb)[0][0]
-                if sim >= threshold:
-                    cap.release()
-                    cv2.destroyAllWindows()
-                    # --- REMOVED --- No need to remove a file that was never created.
-                    # os.remove(temp_path)
-                    return mobile, name
-                    
-        except Exception as e:
-            # This exception now just means a face was not found in the frame. We can safely ignore it.
-            continue
-            
-        # --- REMOVED --- No temporary file to remove here either.
-        # os.remove(temp_path)
+                for mobile, name, reg_emb in embeddings:
+                    sim = cosine_similarity(temp_emb, reg_emb)[0][0]
+                    if sim >= threshold:
+                        matched_mobile, matched_name = mobile, name
+                        break
+
+                if matched_mobile:
+                    break
+            except Exception:
+                pass
+            finally:
+                tf.keras.backend.clear_session()
+
+        # Timeout after 15 seconds
+        if time.time() - start_time > 15:
+            break
 
     cap.release()
     cv2.destroyAllWindows()
-    return None, None
+    return matched_mobile, matched_name
 
 
 # -------------------- FLASK APP --------------------

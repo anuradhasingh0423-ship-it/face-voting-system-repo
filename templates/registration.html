@@ -12,30 +12,38 @@
         body {
             font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
             background: linear-gradient(120deg, #f8fafc 70%, #e2ebf0 100%);
-            color: #101728; /* Dark text color from welcome.html's dark-mode equivalent */
+            color: #101728; 
             min-height: 100vh;
             display: flex;
             flex-direction: column;
-            padding-top: 0; /* No top border space */
+            padding-top: 0; 
+            transition: background 0.4s;
         }
         
+        /* Dark mode definitions mapping to welcome.html variables */
+        [data-theme="dark"] body {
+            background: linear-gradient(120deg, #101728 80%, #1a222c 100%);
+            color: #f8fafc;
+        }
+
         /* Mimicking welcome.html header/toggle area */
         .header {
-            background: none; /* No colored header bar */
+            background: none; 
             color: #175393;
             display: flex;
-            justify-content: flex-end; /* Push button to the right */
+            justify-content: flex-end; 
             align-items: center;
-            padding: 30px 42px 0 30px; /* Position similar to toggle-wrap */
+            padding: 30px 42px 0 30px; 
             font-size: 1rem;
             font-weight: 400;
+            gap: 14px;
         }
         .top-border, .footer-border {
-            display: none; /* Remove Indian flag borders */
+            display: none; 
         }
 
         /* Mimicking welcome.html buttons (btn-lang/btn-theme) */
-        .language-toggle {
+        .language-toggle, .btn-theme {
             border-radius: 999px;
             padding: 7px 17px;
             font-size: 1rem;
@@ -44,41 +52,58 @@
             cursor: pointer;
             background: #f6f7fa;
             color: #234b86;
+            text-decoration: none;
             transition: background 0.2s, color 0.2s;
+            display: inline-block;
         }
 
-        .language-toggle:hover {
+        .language-toggle:hover, .btn-theme:hover {
             background-color: #198754;
             color: white;
+        }
+        
+        [data-theme="dark"] .language-toggle, [data-theme="dark"] .btn-theme { 
+            background: #323f52; 
+            color: #ffb91a; 
         }
 
         /* Mimicking welcome.html welcome-box */
         .form-container {
             background-color: #ffffff;
             padding: 40px 35px;
-            border-radius: 30px; /* Larger radius like welcome-box */
-            box-shadow: 0 7px 40px rgba(23, 36, 49, 0.11); /* Soft shadow like welcome-box */
+            border-radius: 30px; 
+            box-shadow: 0 7px 40px rgba(23, 36, 49, 0.11); 
             max-width: 420px;
             width: 100%;
-            margin: auto; /* Center vertically and horizontally */
-            border: 1px solid #e4e7ef; /* Subtle border like welcome-box */
-            border-top: none; /* Remove the orange top border */
+            margin: auto; 
+            border: 1px solid #e4e7ef; 
+            border-top: none; 
             text-align: center;
+        }
+        
+        [data-theme="dark"] .form-container {
+            background: #151d29;
+            color: #eaf2fd;
+            border: 1px solid #27334e;
         }
 
         .form-container h2 {
             margin-bottom: 30px;
-            font-weight: 600; /* Matching welcome-title weight */
-            color: #175393; /* Matching welcome-title color */
+            font-weight: 600; 
+            color: #175393; 
+        }
+        
+        [data-theme="dark"] .form-container h2 {
+            color: #f7ad13;
         }
 
         /* Mimicking welcome.html action buttons (btn-login/btn-sign) */
         .btn {
             width: 100%;
-            font-size: 1.19rem; /* Matching action button size */
-            padding: 14px 0 11px 0; /* Matching action button padding */
+            font-size: 1.19rem; 
+            padding: 14px 0 11px 0; 
             margin-bottom: 20px;
-            border-radius: 999px; /* Matching action button shape */
+            border-radius: 999px; 
             font-weight: 600;
             border: none;
             transition: transform 0.2s, background-color 0.3s;
@@ -86,7 +111,6 @@
 
         /* Match button colors from welcome.html (Sign Up is Green, Login is Blue) */
         .btn-voter {
-            /* Sign Up color in welcome.html is a strong green */
             background-color: #146d2a;
             color: #fff;
         }
@@ -94,10 +118,10 @@
         .btn-voter:hover {
             background-color: #198754;
             transform: scale(1.03);
+            color: #fff;
         }
 
         .btn-admin {
-            /* Login color in welcome.html is a strong blue */
             background-color: #234b86;
             color: #fff;
         }
@@ -105,19 +129,24 @@
         .btn-admin:hover {
             background-color: #163059;
             transform: scale(1.03);
+            color: #fff;
         }
         
         /* Mimicking welcome.html footer */
         footer {
-            background: none; /* No dark footer background */
-            color: #5d6470; /* Color from welcome.html footer */
+            background: none; 
+            color: #5d6470; 
             text-align: center;
             padding: 12px 0;
-            font-size: 0.98rem; /* Size from welcome.html footer */
+            font-size: 0.98rem; 
             margin-top: auto;
             opacity: 0.8;
             letter-spacing: 0;
-            margin-bottom: 20px; /* Add some space at the bottom */
+            margin-bottom: 20px; 
+        }
+        
+        [data-theme="dark"] footer {
+            color: #bcd;
         }
         
         @media (max-width:660px) {
@@ -131,7 +160,13 @@
     <div class="top-border"></div>
 
     <header class="header">
-        <button id="lang-toggle" class="language-toggle">हिन्दी</button>
+        <!-- Theme Switch Icon matching welcome.html structure -->
+        <button class="btn-theme" onclick="toggleTheme()" title="Toggle dark mode">
+            <span id="themeIcon" class="bi bi-moon-stars-fill"></span>
+        </button>
+        <!-- Language controllers connected directly to Python routes -->
+        <a href="{{ url_for('set_language', lang='hindi') }}" class="language-toggle">हिन्दी</a>
+        <a href="{{ url_for('set_language', lang='english') }}" class="language-toggle">English</a>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -147,49 +182,53 @@
         {% endif %}
     {% endwith %}
 
-    <main class="container d-flex flex-grow-1"> <div class="form-container">
-            <h2 id="select-text">Select Registration Type</h2>
-            <a href="{{ url_for('voter_registration') }}" class="btn btn-voter" id="voter-btn">Voter Registration</a>
-            <a href="{{ url_for('admin_register') }}" class="btn btn-admin" id="admin-btn">Admin Registration</a>
+    <main class="container d-flex flex-grow-1"> 
+        <div class="form-container">
+            <!-- Driven directly via Python context processors now -->
+            <h2 id="select-text">
+                {% if session.get('language') == 'english' %} Select Registration Type {% else %} पंजीकरण प्रकार चुनें {% endif %}
+            </h2>
+            
+            <a href="{{ url_for('voter_registration') }}" class="btn btn-voter" id="voter-btn">
+                {% if session.get('language') == 'english' %} Voter Registration {% else %} मतदाता पंजीकरण {% endif %}
+            </a>
+            
+            <a href="{{ url_for('admin_registration') }}" class="btn btn-admin" id="admin-btn">
+                {% if session.get('language') == 'english' %} Admin Registration {% else %} प्रशासक पंजीकरण {% endif %}
+            </a>
         </div>
     </main>
 
     <footer id="footer-text">
-        © Election Commission of India — Demo Portal
+        {% if session.get('language') == 'english' %} © Election Commission of India — Demo Portal {% else %} © भारत निर्वाचन आयोग — डेमो पोर्टल {% endif %}
     </footer>
     <div class="footer-border"></div>
 
     <script>
-        const langToggle = document.getElementById("lang-toggle");
-        let isHindi = false;
-
-        const texts = {
-            en: {
-                select: "Select Registration Type",
-                voter: "Voter Registration",
-                admin: "Admin Registration",
-                footer: "© Election Commission of India — Demo Portal",
-                toggle: "हिन्दी"
-            },
-            hi: {
-                select: "पंजीकरण प्रकार चुनें",
-                voter: "मतदाता पंजीकरण",
-                admin: "प्रशासक पंजीकरण",
-                footer: "© भारत निर्वाचन आयोग — डेमो पोर्टल",
-                toggle: "English"
+        // Theme execution matching welcome.html perfectly
+        function toggleTheme() {
+            let dt = document.documentElement.getAttribute('data-theme');
+            if (dt === 'dark') {
+                document.documentElement.removeAttribute('data-theme');
+                document.getElementById('themeIcon').className = "bi bi-moon-stars-fill";
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                localStorage.setItem('theme', 'dark');
             }
-        };
+        }
 
-        langToggle.addEventListener("click", () => {
-            isHindi = !isHindi;
-            const lang = isHindi ? texts.hi : texts.en;
-
-            document.getElementById("select-text").textContent = lang.select;
-            document.getElementById("voter-btn").textContent = lang.voter;
-            document.getElementById("admin-btn").textContent = lang.admin;
-            document.getElementById("footer-text").textContent = lang.footer;
-            langToggle.textContent = lang.toggle;
-        });
+        // Auto check memory registry on landing
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                if(document.getElementById('themeIcon')) {
+                    document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                }
+            }
+        })();
     </script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>

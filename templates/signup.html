@@ -1,10 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin Sign-Up</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background:#eef3f7; }
+        body { 
+            background: #eef3f7; 
+            font-family: 'Segoe UI', 'Poppins', sans-serif;
+            transition: background 0.4s, color 0.4s;
+            min-height: 100vh;
+        }
+        
+        /* Dark Mode Body and Background Styling matching welcome.html */
+        [data-theme="dark"] body {
+            background: linear-gradient(120deg, #101728 80%, #1a222c 100%);
+            color: #f8fafc;
+        }
+
         .login-box {
             max-width: 420px;
             margin: 80px auto;
@@ -12,39 +27,140 @@
             padding: 32px 28px;
             border-radius: 16px;
             box-shadow: 0 4px 16px #22336622;
+            transition: background 0.4s, border 0.4s;
+        }
+
+        [data-theme="dark"] .login-box {
+            background: #151d29;
+            color: #eaf2fd;
+            border: 1px solid #27334e;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Toggle Button Area */
+        .toggle-wrap { 
+            position: absolute; 
+            top: 30px; 
+            right: 42px; 
+            display: flex; 
+            gap: 14px; 
+            align-items: center; 
+        }
+
+        .btn-theme, .btn-lang {
+            border-radius: 999px; 
+            padding: 7px 17px; 
+            font-size: 1rem; 
+            font-weight: 500; 
+            border: none;
+            cursor: pointer;
+            background: #f6f7fa;
+            color: #234b86;
+            text-decoration: none;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .btn-theme:hover, .btn-lang:hover { 
+            background: #198754; 
+            color: white; 
+        }
+
+        [data-theme="dark"] .btn-theme, [data-theme="dark"] .btn-lang { 
+            background: #323f52; 
+            color: #ffb91a; 
         }
     </style>
 </head>
 <body>
+    <div class="toggle-wrap">
+        <button class="btn-theme" onclick="toggleTheme()" title="Toggle dark mode">
+            <span id="themeIcon" class="bi bi-moon-stars-fill"></span>
+        </button>
+        <a href="{{ url_for('set_language', lang='hindi') }}" class="btn-lang">हिन्दी</a>
+        <a href="{{ url_for('set_language', lang='english') }}" class="btn-lang">English</a>
+    </div>
+
     <div class="login-box">
-        <h3 class="mb-4 text-center">📝 Admin Registration</h3>
+        <h3 class="mb-4 text-center">
+            {% if session.get('language') == 'english' %} 📝 Admin Registration {% else %} 📝 एडमिन पंजीकरण {% endif %}
+        </h3>
+
         {% with messages = get_flashed_messages() %}
             {% if messages %}
                 <div class="alert alert-danger">{{ messages[0] }}</div>
             {% endif %}
         {% endwith %}
+
         <form method="post">
-            <input class="form-control mb-3" type="text" name="username" placeholder="Choose username" required />
-            <input class="form-control mb-3" type="password" name="password" placeholder="Set password" required />
-            <input class="form-control mb-3" type="password" name="confirm_password" placeholder="Confirm password" required />
+            <input class="form-control mb-3" type="text" name="username" 
+                   placeholder="{% if session.get('language') == 'english' %}Choose username{% else %}यूज़रनेम चुनें{% endif %}" required />
+            
+            <input class="form-control mb-3" type="password" name="password" 
+                   placeholder="{% if session.get('language') == 'english' %}Set password{% else %}पासवर्ड सेट करें{% endif %}" required />
+            
+            <input class="form-control mb-3" type="password" name="confirm_password" 
+                   placeholder="{% if session.get('language') == 'english' %}Confirm password{% else %}पासवर्ड की पुष्टि करें{% endif %}" required />
 
             <select class="form-select mb-3" name="security_q" required>
-                <option value="">Select security question</option>
-                <option>What was your childhood nickname?</option>
-                <option>In what city were you born?</option>
-                <option>What is your mother's maiden name?</option>
+                <option value="">
+                    {% if session.get('language') == 'english' %}Select security question{% else %}सुरक्षा प्रश्न चुनें{% endif %}
+                </option>
+                <option>
+                    {% if session.get('language') == 'english' %}What was your childhood nickname?{% else %}आपके बचपन का नाम क्या था?{% endif %}
+                </option>
+                <option>
+                    {% if session.get('language') == 'english' %}In what city were you born?{% else %}आपका जन्म किस शहर में हुआ था?{% endif %}
+                </option>
+                <option>
+                    {% if session.get('language') == 'english' %}What is your mother's maiden name?{% else %}आपकी माता का विवाह पूर्व नाम क्या है?{% endif %}
+                </option>
             </select>
 
-            <input class="form-control mb-3" type="text" name="security_a" placeholder="Security answer" required />
+            <input class="form-control mb-3" type="text" name="security_a" 
+                   placeholder="{% if session.get('language') == 'english' %}Security answer{% else %}सुरक्षा उत्तर{% endif %}" required />
 
             <div class="mb-3">
                 <img src="/captcha" alt="Captcha" style="border:1px solid #abc; border-radius:5px;" />
             </div>
-            <input class="form-control mb-4" type="text" name="captcha" placeholder="Enter captcha" required />
-            <button class="btn btn-success btn-lg w-100 mb-2" type="submit">Sign Up</button>
-            <a href="{{ url_for('login') }}" class="btn w-100 btn-link">Back to login</a>
+            
+            <input class="form-control mb-4" type="text" name="captcha" 
+                   placeholder="{% if session.get('language') == 'english' %}Enter captcha{% else %}कैप्चा दर्ज करें{% endif %}" required />
+            
+            <button class="btn btn-success btn-lg w-100 mb-2" type="submit">
+                {{ lang.signup }}
+            </button>
+            
+            <a href="{{ url_for('login') }}" class="btn w-100 btn-link">
+                {% if session.get('language') == 'english' %}Back to login{% else %}लॉगिन पर वापस जाएं{% endif %}
+            </a>
         </form>
     </div>
+
+    <script>
+        // Theme Toggle Persistence Logic
+        function toggleTheme() {
+            let dt = document.documentElement.getAttribute('data-theme');
+            if (dt === 'dark') {
+                document.documentElement.removeAttribute('data-theme');
+                document.getElementById('themeIcon').className = "bi bi-moon-stars-fill";
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // On Load Theme Verification
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                if(document.getElementById('themeIcon')) {
+                    document.getElementById('themeIcon').className = "bi bi-sun-fill";
+                }
+            }
+        })();
+    </script>
 </body>
 </html>
-

@@ -42,6 +42,8 @@ except Exception as e:
 # ------------------- CONFIG / PATHS -------------------
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "AnuRadha0423"
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+
 
 # --- FIXED SESSION CONFIG ---
 app.config["SESSION_TYPE"] = "filesystem"
@@ -73,6 +75,7 @@ ELECTION_TYPES = {
     "rajyasabha": "Rajya",
     "panchayat": "Panchayat"
 }
+
 
 # ------------------- UTILS: voting state -------------------
 def set_voting_state(active: bool):
@@ -270,13 +273,25 @@ def save_base64_image(data_url, save_path):
     with open(save_path, "wb") as f:
         f.write(data)
 
-# ------------------- ROUTES -------------------
-@app.route('/')
-@app.route('/welcome')
+
+@app.route("/")
+@app.route("/welcome")
 def welcome():
-    # show whether voting active to visitors
-    voting = is_voting_active()
-    return render_template("welcome.html", role="admin" if session.get('admin_logged_in') else "voter", voting_active=voting)
+    return render_template("welcome.html")
+
+
+@app.route('/election_choice')
+def election_choice():
+
+    # voting inactive → go back to welcome
+    if not is_voting_active():
+        flash("Voting is currently inactive!")
+        return redirect(url_for('welcome'))
+
+    # voting active → continue
+    return render_template("election_choice.html")
+
+
 
 @app.route('/choose_registration')
 def choose_registration():
@@ -294,7 +309,7 @@ def choose_registration():
             flash("Voter registration script not found.", "danger")
         return redirect(url_for("welcome"))
     elif choice == "admin":
-        return redirect(url_for("admin_registration"))
+        return redirect("/admin_registration")
     else:
         flash("Invalid choice")
         return redirect(url_for("welcome"))
@@ -502,27 +517,31 @@ except Exception:
     def verify_face():
         return None
 
-@app.route('/start_voting_station_route')
+@app.route("/start_voting_station_route")
 def start_voting_station_route():
-    # Voter-accessible route to begin face verification and voting. Voting must be active.
+    # 1. Check if voting is active (or comment out if you want registration check anytime)
     if not is_voting_active():
-        flash("Voting has not started yet. कृपया बाद में प्रयास करें।", "warning")
-        return redirect(url_for('welcome'))
+        flash(
+            "Voting has not started yet. Please ask Admin to Start Voting in Dashboard.",
+            "warning",
+        )
+        return redirect(url_for("welcome"))
 
     try:
         result = verify_face()
     except Exception as e:
         flash(f"Face verification error: {e}", "danger")
-        return redirect(url_for('welcome'))
+        return redirect(url_for("welcome"))
 
     if not result or result[0] is None:
-        
-        flash("Face not recognized. कृपया पुनः प्रयास करें।", "warning")
+        flash("चेहरा नहीं पहचाना गया / Face not recognized. Try again.", "warning")
         play_voice("Face not recognized.")
-        return redirect(url_for('welcome'))
+        return redirect(url_for("welcome"))
 
     voter_mobile = str(result[0]).strip()
-    voter_name = str(result[1]).strip() if len(result) > 1 and result[1] else "Voter"
+    voter_name = (
+        str(result[1]).strip() if len(result) > 1 and result[1] else "Voter"
+    )
 
     already_voted_in = []
     for key, name in ELECTION_TYPES.items():
@@ -533,15 +552,17 @@ def start_voting_station_route():
         message = f"You have already voted in all available elections: {', '.join(already_voted_in)}"
         flash(message, "info")
         play_voice(message)
-        session['last_voter_name'] = voter_name
-        session['already_voted_elections'] = already_voted_in
-        return redirect(url_for('already_voted'))
+        session["last_voter_name"] = voter_name
+        session["already_voted_elections"] = already_voted_in
+        return redirect(url_for("already_voted"))
 
-    session['voter_mobile'] = voter_mobile
-    session['voter_name'] = voter_name
+    session["voter_mobile"] = voter_mobile
+    session["voter_name"] = voter_name
     flash(f"Face recognized: Welcome {voter_name}", "success")
     play_voice(f"Welcome {voter_name}")
-    return redirect(url_for('choose_election'))
+    return redirect(url_for("choose_election"))
+
+
 
 # ------------------- CHOOSE ELECTION / VOTE PAGES / SUBMIT (unchanged logic) -------------------
 @app.route('/choose_election', methods=['GET','POST'])
@@ -812,38 +833,28 @@ def inject_translations():
                 'feat_4': 'बहुभाषी समर्थन और सुविधा टूल्स'
             }
         }
-        # Fallback if key is missing
+      
         selected = translations.get(current_lang, translations['hindi'])
         return dict(lang=selected)
     except Exception as e:
         print(f"Translation Error: {e}")
-        # Return empty strings so the page at least loads without 500 error
+    
         return dict(lang={})
 
 @app.route('/set_language/<lang>')
 def set_language(lang):
-    # Set the session and redirect
+
     session['language'] = 'hindi' if lang == 'hindi' else 'english'
     return redirect(request.referrer or url_for('welcome'))
 
-
-# Import the Blueprint here, right before registration.
-from admin_registration import admin_bp
-
-# Register the Blueprint with a prefix for clarity.
-app.register_blueprint(admin_bp, url_prefix='/admin_portal')
-
-# --- NOW, DEFINE THE LAUNCHER ROUTE ---
-@app.route('/admin_register')
-def admin_register():
-    """Directs the user to the Admin Portal routes defined by the Blueprint."""
-    # This URL is resolved by Flask to: http://127.0.0.1:5000/admin_portal/admin_registration
-    return redirect(url_for('admin_bp.admin_registration'))
+@app.route("/registration")
+def admin_registration():
+    return render_template("registration.html")
 
 
-# ------------------- RUN -------------------
+
 if __name__=="__main__":
-    # set debug True if you want (development)
-    app.run(debug=False, host="0.0.0.0", port=5000)
+
+    app.run(debug=True, host="0.0.0.0", port=5000, use_reloader=False)
  
 
