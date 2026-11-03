@@ -15,6 +15,15 @@ from flask import Flask, render_template, session, request, redirect, url_for, f
 from dotenv import load_dotenv
 load_dotenv()
 from flask_session import Session
+from admin_registration import admin_bp
+
+# ✅ CORRECT: Instantiate Flask app first
+app = Flask(__name__)
+app.config["SECRET_KEY"] = "secret123"
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+
+# Register the admin blueprint with Flask
+app.register_blueprint(admin_bp, url_prefix="/admin")
 
 
 try:
@@ -23,52 +32,44 @@ try:
 except Exception:
     HAVE_GTTS = False
 
-# Optional cv2 for fallback webcam capture in admin registration (if installed)
 try:
     import cv2
     HAVE_CV2 = True
 except Exception:
     HAVE_CV2 = False
 
-# captcha
+
 from captcha.image import ImageCaptcha
 
-# Initialize pygame mixer (optional)
+
 try:
     pygame.mixer.init()
 except Exception as e:
     print(f"Pygame mixer init failed (continuing without audio): {e}")
 
-# ------------------- CONFIG / PATHS -------------------
-app = Flask(__name__)
-app.config["SECRET_KEY"] = "AnuRadha0423"
-app.config['TEMPLATES_AUTO_RELOAD'] = True
 
-
-# --- FIXED SESSION CONFIG ---
 app.config["SESSION_TYPE"] = "filesystem"
 app.config["SESSION_FILE_DIR"] = "./flask_session/"  # Create a folder for sessions
 app.config["SESSION_PERMANENT"] = False
 
-# Ensure the session directory exists
+
 if not os.path.exists("./flask_session/"):
     os.makedirs("./flask_session/")
-
 Session(app)
 
-# Files and directories
+
 ADMIN_USER_FILE = "admin_users.csv"
 VOTES_FILE = "Votes.csv"
 VOTES_DIRECTORY = "votes"
 VOTING_STATE_FILE = "voting_state.json"
 
-DATA_DIR = "data/admin_faces"      # for admin photos (simple)
-ADMIN_CSV = "admin.csv"            # simple admin registration CSV
+DATA_DIR = "data/admin_faces"      
+ADMIN_CSV = "admin.csv"            
 
 os.makedirs(VOTES_DIRECTORY, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
 
-# ------------------- ELECTION TYPES -------------------
+
 ELECTION_TYPES = {
     "vidhansabha": "Vidhan",
     "loksabha": "Loksabha",
@@ -77,7 +78,7 @@ ELECTION_TYPES = {
 }
 
 
-# ------------------- UTILS: voting state -------------------
+
 def set_voting_state(active: bool):
     import json
     state = {"active": bool(active), "started_at": str(datetime.now()) if active else None}
@@ -95,7 +96,7 @@ def is_voting_active():
     state = get_voting_state()
     return bool(state.get("active", False))
 
-# ------------------- VOTE FUNCTIONS -------------------
+
 def save_vote(votes_file, mobile, name, election, party):
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
@@ -132,7 +133,7 @@ def has_voted(votes_file, voter_mobile, vote_type=None):
         df = df[df['ELECTION'].str.lower() == election_name.lower()]
     return voter_mobile in df['MOBILE'].values
 
-# ------------------- VOICE FEEDBACK (optional) -------------------
+
 language_mode = 'hindi'
 
 def play_voice(text):
@@ -175,7 +176,6 @@ def play_voice(text):
 
     threading.Thread(target=_play, daemon=True).start()
 
-# ------------------- ADMIN AUTH (users stored in CSV) -------------------
 def hash_pw(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
@@ -250,7 +250,7 @@ def update_password(username, new_password):
         return True
     return False
 
-# Decorator: check consistent session key
+
 def admin_login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -260,7 +260,7 @@ def admin_login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-# ------------------- HELPERS: simple admin registration (no DeepFace) -------------------
+
 def generate_admin_id(length=6):
     import random, string
     chars = string.ascii_uppercase + string.digits
@@ -283,21 +283,19 @@ def welcome():
 @app.route('/election_choice')
 def election_choice():
 
-    # voting inactive → go back to welcome
     if not is_voting_active():
         flash("Voting is currently inactive!")
         return redirect(url_for('welcome'))
 
-    # voting active → continue
     return render_template("election_choice.html")
 
 
 
 @app.route('/choose_registration')
 def choose_registration():
-    choice = request.args.get("role")  # 'voter' or 'admin'
+    choice = request.args.get("role")  
     if choice == "voter":
-        # Launch add_faces.py (voter registration script) as external process if exists
+        
         script_path = os.path.join(os.path.dirname(__file__), "add_faces.py")
         if os.path.exists(script_path):
             try:
@@ -309,7 +307,7 @@ def choose_registration():
             flash("Voter registration script not found.", "danger")
         return redirect(url_for("welcome"))
     elif choice == "admin":
-        return redirect("/admin_registration")
+        return redirect(url_for("signup"))
     else:
         flash("Invalid choice")
         return redirect(url_for("welcome"))
@@ -353,7 +351,6 @@ def signup():
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=="POST":
-        # CRITICAL FIX: Strip all user inputs of whitespace
         username = request.form.get("username","").strip()
         password = request.form.get("password","") # Don't strip password if it allows spaces
         captcha_input = request.form.get("captcha","").strip() # Strip captcha input
@@ -379,12 +376,9 @@ def login():
         else:
             flash("Incorrect username or password.", "danger")
         
-        # If POST fails, render the login template so the user can try again
-        # We render the template directly to show the error messages (via flash)
-        return render_template("login.html") # <--- RENDER ON POST FAILURE (FIXED)
-
-    # On GET request (initial page load), render the login template
+        return render_template("login.html")
     return render_template("login.html")
+
 @app.route('/logout')
 def logout():
     session.clear()
@@ -395,14 +389,10 @@ def logout():
 # ------------------- REGISTRATION -------------------
 @app.route('/registration', methods=['GET','POST'])
 def registration_page():
-    # This page is the "Select Registration Type" page (registration.html)
     if request.method == 'POST':
-        # If the user posts to this page, they might be attempting voter registration 
-        # from an old link. Better to redirect to the proper form.
         flash("Please use the 'Voter Registration' link.", "warning")
         return redirect(url_for('registration_page'))
     
-    # Renders the selection page (registration.html)
     return render_template("registration.html")
 
 
@@ -776,7 +766,8 @@ def results_panchayat():
     votes = tally_votes(VOTES_FILE, "candidates.csv")
     return render_template("results.html", results=votes.items(), election="Panchayat")
 
-# ------------------- OTHER UTILITIES -------------------
+
+
 @app.route('/clear_data', methods=['POST'])
 @admin_login_required
 def clear_data():
@@ -847,9 +838,12 @@ def set_language(lang):
     session['language'] = 'hindi' if lang == 'hindi' else 'english'
     return redirect(request.referrer or url_for('welcome'))
 
-@app.route("/registration")
+
+
+
+@app.route("/admin_registration")
 def admin_registration():
-    return render_template("registration.html")
+    return redirect(url_for("admin_portal.admin_management_dashboard"))
 
 
 

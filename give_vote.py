@@ -77,7 +77,7 @@ import tensorflow as tf
 from sklearn.metrics.pairwise import cosine_similarity
 import time
 
-def verify_face(threshold=0.65):
+def verify_face(threshold=0.48):
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
     if not cap.isOpened():
         cap = cv2.VideoCapture(1, cv2.CAP_DSHOW)
@@ -87,23 +87,28 @@ def verify_face(threshold=0.65):
         return None, None
 
     if not os.path.exists(VOTERS_FILE):
+        print(f"Error: {VOTERS_FILE} does not exist.")
+        cap.release()
         return None, None
 
+    # 1. Load voter face embeddings
     voters_df_local = pd.read_csv(VOTERS_FILE, dtype=str)
     embeddings = []
+
     for _, voter in voters_df_local.iterrows():
-        photo_file = voter.get("PHOTO")
-        if photo_file and isinstance(photo_file, str):
-            emb_path = os.path.join(
-                "data/registered_faces", photo_file.replace(".jpg", ".npy")
-            )
+        photo_file = str(voter.get("PHOTO", "")).strip()
+        if photo_file and photo_file != "nan":
+            # Generate expected numpy filename
+            base_name = os.path.splitext(photo_file)[0]
+            emb_path = os.path.join("data/registered_faces", f"{base_name}.npy")
+
             if os.path.exists(emb_path):
                 emb = np.load(emb_path).reshape(1, -1)
                 emb = emb / np.linalg.norm(emb)
-                embeddings.append((str(voter["MOBILE"]), str(voter["NAME"]), emb))
+                embeddings.append((str(voter["MOBILE"]).strip(), str(voter["NAME"]).strip(), emb))
 
     if not embeddings:
-        print("No registered face embeddings found.")
+        print("No valid registered face embeddings found in data/registered_faces.")
         cap.release()
         return None, None
 
@@ -114,61 +119,79 @@ def verify_face(threshold=0.65):
     frame_count = 0
     start_time = time.time()
 
-    while True:
-        ret, frame = cap.read()
-        if not ret or frame is None:
-            continue
+    try:
+        while True:
+            ret, frame = cap.read()
+            if not ret or frame is None:
+                continue
 
-        frame_count += 1
-        cv2.putText(
-            frame,
-            "Look at camera... Press Q to Exit",
-            (20, 40),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 255, 0),
-            2,
-        )
-        cv2.imshow(window_name, frame)
-        key = cv2.waitKey(1) & 0xFF
+            frame_count += 1
 
-        if key == ord("q") or key == 27:
-            break
+            # Visual overlay
+            cv2.putText(
+                frame,
+                "Look at camera... Press Q to Exit",
+                (20, 40),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 255, 0),
+                2,
+            )
+            cv2.imshow(window_name, frame)
+            key = cv2.waitKey(1) & 0xFF
 
-        # Process face every 8 frames
-        if frame_count % 8 == 0:
-            small_frame = cv2.resize(frame, (320, 240))
-            tf.keras.backend.clear_session()
-            try:
-                temp_emb_obj = DeepFace.represent(
-                    img_path=small_frame,
-                    model_name="VGG-Face",
-                    enforce_detection=True,
-                    detector_backend="opencv",
-                )
-                temp_emb = np.array(temp_emb_obj[0]["embedding"]).reshape(1, -1)
-                temp_emb = temp_emb / np.linalg.norm(temp_emb)
+            if key == ord("q") or key == 27:  # Q or ESC key
+                break
 
-                for mobile, name, reg_emb in embeddings:
-                    sim = cosine_similarity(temp_emb, reg_emb)[0][0]
-                    if sim >= threshold:
-                        matched_mobile, matched_name = mobile, name
-                        break
+            # 2. Process face frame every 5 frames for improved response time
+            if frame_count % 5 == 0:
+                try:
+                    # Pass original unscaled frame to prevent Haar Cascade detection failures
+                    temp_emb_obj = DeepFace.represent(
+                        img_path=frame,
+                        model_name="VGG-Face",
+                        enforce_detection=False,  # Prevents silent exceptions if detector misses frame
+                        detector_backend="opencv",
+                    )
 
-                if matched_mobile:
-                    break
-            except Exception:
-                pass
-            finally:
-                tf.keras.backend.clear_session()
+                    if temp_emb_obj:
+                        temp_emb = np.array(temp_emb_obj[0]["embedding"]).reshape(1, -1)
+                        temp_emb = temp_emb / np.linalg.norm(temp_emb)
 
-        # Timeout after 15 seconds
-        if time.time() - start_time > 15:
-            break
+                        best_sim = 0.0
+                        best_match = (None, None)
 
-    cap.release()
-    cv2.destroyAllWindows()
+                        # Find highest cosine similarity match above threshold
+                        for mobile, name, reg_emb in embeddings:
+                            sim = cosine_similarity(temp_emb, reg_emb)[0][0]
+                            if sim > best_sim:
+                                best_sim = sim
+                                best_match = (mobile, name)
+
+                        print(f"[Debug] Best Similarity: {best_sim:.4f} (Threshold: {threshold})")
+
+                        if best_sim >= threshold:
+                            matched_mobile, matched_name = best_match
+                            print(f"[Success] Verified: {matched_name} ({matched_mobile})")
+                            break
+
+                except Exception as e:
+                    print(f"[Warning] Frame representation error: {e}")
+                finally:
+                    tf.keras.backend.clear_session()
+
+            # 15-Second Timeout
+            if time.time() - start_time > 15:
+                print("Face verification timed out after 15 seconds.")
+                break
+
+    finally:
+        
+        cap.release()
+        cv2.destroyAllWindows()
+
     return matched_mobile, matched_name
+
 
 
 # -------------------- FLASK APP --------------------
@@ -191,7 +214,8 @@ def choose_election():
 
     return render_template("election_choice.html")
 
-# -------------------- GENERIC VOTE HANDLER --------------------
+
+
 def handle_vote(election_type, template_name):
     mobile = session.get("voter_mobile")
     name = session.get("voter_name")
@@ -281,8 +305,6 @@ def main():
     print(f"Browser opened for {name}. The server is running in the background.")
     print("Press CTRL+C in this terminal to stop the entire script for the next voter.")
     
-    # --- CORRECTED --- The join() call is now removed. The script will exit, but the server thread will keep running.
-    # flask_thread.join()
 
 if __name__=="__main__":
     main()
